@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>River Forest Event System</title>
+
+<style>
+
+/* =========================
+GLOBAL
+========================= */
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+background:#0f172a;
+color:white;
+min-height:100vh;
+}
+
+/* =========================
+HEADER
+========================= */
+
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:20px;
+background:#020617;
+border-bottom:2px solid #1e293b;
+}
+
+header h1{
+color:#38bdf8;
+}
+
+header button{
+padding:10px 15px;
+margin-left:10px;
+background:#1e293b;
+border:none;
+color:white;
+cursor:pointer;
+border-radius:6px;
+}
+
+header button:hover{
+background:#334155;
+}
+
+/* =========================
+LAYOUT
+========================= */
+
+.container{
+padding:25px;
+max-width:1200px;
+margin:auto;
+}
+
+.dashboard{
+display:none;
+margin-top:20px;
+background:#020617;
+padding:20px;
+border-radius:10px;
+border:1px solid #334155;
+}
+
+.card{
+background:#0f172a;
+padding:15px;
+margin-top:15px;
+border-radius:8px;
+border:1px solid #334155;
+}
+
+.card h3{
+margin-bottom:10px;
+color:#38bdf8;
+}
+
+/* =========================
+INPUTS
+========================= */
+
+input{
+width:100%;
+padding:10px;
+margin-top:8px;
+background:#0f172a;
+border:1px solid #334155;
+color:white;
+border-radius:6px;
+}
+
+button.action{
+margin-top:10px;
+padding:10px;
+background:#22c55e;
+border:none;
+cursor:pointer;
+border-radius:6px;
+width:100%;
+}
+
+button.action:hover{
+background:#16a34a;
+}
+
+/* =========================
+MODALS
+========================= */
+
+.modal{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.8);
+display:none;
+justify-content:center;
+align-items:center;
+}
+
+.modal-box{
+background:#020617;
+padding:30px;
+border-radius:10px;
+width:350px;
+border:2px solid #38bdf8;
+position:relative;
+}
+
+.modal-box h2{
+margin-bottom:15px;
+}
+
+.close{
+position:absolute;
+right:10px;
+top:5px;
+cursor:pointer;
+color:red;
+font-weight:bold;
+}
+
+/* =========================
+LOGS
+========================= */
+
+.log{
+background:black;
+padding:10px;
+margin-top:10px;
+height:150px;
+overflow:auto;
+font-size:12px;
+border-radius:6px;
+}
+
+/* =========================
+STATS
+========================= */
+
+.stats{
+margin-top:10px;
+background:#1e293b;
+padding:10px;
+border-radius:6px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>River Forest Event System</h1>
+<div>
+<button onclick="openModal('staffModal')">Staff Login</button>
+<button onclick="openModal('adminModal')">Admin Login</button>
+<button onclick="logout()">Logout</button>
+</div>
+</header>
+
+<div class="container">
+
+<!-- STAFF DASHBOARD -->
+<div id="staffDash" class="dashboard">
+<h2>Staff Dashboard</h2>
+
+<div class="card">
+<h3>Ticket Scanner</h3>
+<input id="scanInput" placeholder="Enter Ticket ID">
+<button class="action" onclick="scanTicket()">Scan</button>
+<div id="scanLog" class="log"></div>
+</div>
+
+<div class="stats" id="staffStats"></div>
+
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="adminDash" class="dashboard">
+<h2>Admin Dashboard</h2>
+
+<div class="card">
+<h3>Create Ticket</h3>
+<input id="ticketName" placeholder="Attendee Name">
+<button class="action" onclick="createTicket()">Generate Ticket</button>
+</div>
+
+<div class="card">
+<h3>Create Staff Account</h3>
+<input id="newStaffUser" placeholder="Username">
+<input id="newStaffPass" placeholder="Password">
+<button class="action" onclick="createStaff()">Create</button>
+</div>
+
+<div class="card">
+<h3>System Logs</h3>
+<div id="adminLog" class="log"></div>
+</div>
+
+<div class="stats" id="adminStats"></div>
+
+</div>
+
+</div>
+
+<!-- STAFF MODAL -->
+<div id="staffModal" class="modal">
+<div class="modal-box">
+<span class="close" onclick="closeModal('staffModal')">X</span>
+<h2>Staff Login</h2>
+<input id="staffUser" placeholder="Username">
+<input id="staffPass" type="password" placeholder="Password">
+<button class="action" onclick="login('staff')">Login</button>
+</div>
+</div>
+
+<!-- ADMIN MODAL -->
+<div id="adminModal" class="modal">
+<div class="modal-box">
+<span class="close" onclick="closeModal('adminModal')">X</span>
+<h2>Admin Login</h2>
+<input id="adminUser" placeholder="Username">
+<input id="adminPass" type="password" placeholder="Password">
+<button class="action" onclick="login('admin')">Login</button>
+</div>
+</div>
+
+<script>
+
+/* =========================
+DATABASE
+========================= */
+
+let db = JSON.parse(localStorage.getItem("eventDB")) || {
+
+staff:[{user:"staff",pass:"staff123"}],
+admins:[{user:"admin",pass:"admin123"}],
+tickets:[],
+logs:[]
+
+};
+
+function saveDB(){
+localStorage.setItem("eventDB",JSON.stringify(db));
+}
+
+/* =========================
+MODALS
+========================= */
+
+function openModal(id){
+document.getElementById(id).style.display="flex";
+}
+
+function closeModal(id){
+document.getElementById(id).style.display="none";
+}
+
+/* =========================
+LOGIN SYSTEM
+========================= */
+
+function login(type){
+
+let user = document.getElementById(type+"User").value;
+let pass = document.getElementById(type+"Pass").value;
+
+let list = type==="staff" ? db.staff : db.admins;
+
+let found = list.find(acc => acc.user===user && acc.pass===pass);
+
+if(found){
+
+closeModal(type+"Modal");
+
+if(type==="staff"){
+document.getElementById("staffDash").style.display="block";
+}else{
+document.getElementById("adminDash").style.display="block";
+}
+
+log(type+" login: "+user);
+
+}else{
+alert("Invalid credentials");
+}
+
+}
+
+function logout(){
+document.getElementById("staffDash").style.display="none";
+document.getElementById("adminDash").style.display="none";
+}
+
+/* =========================
+LOGGING
+========================= */
+
+function log(message){
+
+let entry = new Date().toLocaleTimeString()+" - "+message;
+
+db.logs.push(entry);
+
+saveDB();
+
+renderLogs();
+
+}
+
+function renderLogs(){
+
+let adminLog = document.getElementById("adminLog");
+adminLog.innerHTML = db.logs.join("<br>");
+
+}
+
+/* =========================
+TICKET SYSTEM
+========================= */
+
+function createTicket(){
+
+let name = document.getElementById("ticketName").value;
+
+if(!name){ alert("Enter name"); return; }
+
+let id = "RF-"+Math.floor(Math.random()*1000000);
+
+db.tickets.push({id:id,name:name,used:false});
+
+saveDB();
+
+log("Ticket created: "+id);
+
+alert("Ticket ID: "+id);
+
+updateStats();
+
+}
+
+function scanTicket(){
+
+let id = document.getElementById("scanInput").value;
+
+let ticket = db.tickets.find(t=>t.id===id);
+
+let logBox = document.getElementById("scanLog");
+
+if(!ticket){
+logBox.innerHTML += "DENIED: Not Found<br>";
+return;
+}
+
+if(ticket.used){
+logBox.innerHTML += "DENIED: Already Used<br>";
+}else{
+ticket.used=true;
+logBox.innerHTML += "APPROVED: "+ticket.name+"<br>";
+log("Ticket scanned: "+id);
+saveDB();
+}
+
+updateStats();
+
+}
+
+/* =========================
+CREATE STAFF
+========================= */
+
+function createStaff(){
+
+let user = document.getElementById("newStaffUser").value;
+let pass = document.getElementById("newStaffPass").value;
+
+if(!user || !pass){ alert("Fill all fields"); return; }
+
+db.staff.push({user:user,pass:pass});
+
+saveDB();
+
+log("New staff created: "+user);
+
+alert("Staff created");
+
+}
+
+/* =========================
+STATS
+========================= */
+
+function updateStats(){
+
+let total = db.tickets.length;
+let used = db.tickets.filter(t=>t.used).length;
+
+let html = "Checked In: "+used+" / "+total;
+
+document.getElementById("staffStats").innerHTML = html;
+document.getElementById("adminStats").innerHTML = html;
+
+}
+
+updateStats();
+renderLogs();
+
+</script>
+
+</body>
+</html>
